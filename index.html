@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#C80E18">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Кейс">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<title>Новогодний кейс — Ai-Cha × Zhengda</title>
+<meta name="claude:search" content="Новогодний кейс-рулетка кафе в стиле открытия кейсов из игр: нажимаешь «Открыть кейс», лента с призами крутится и останавливается на выигрыше по редкости. Красный фон, кейс-ящик со снегом, карточки призов с эмодзи, чек победителя и условие получения приза. Внутри — админка со статистикой.">
+<style>
+@font-face{font-family:"Gilroy";src:url(fonts/Gilroy-Extrabold.ttf) format("truetype");font-weight:800}
+@font-face{font-family:"SFBlack";src:url(fonts/SF-Pro-Display-Black.otf) format("opentype")}
+@font-face{font-family:"Inter";src:url(fonts/Inter-Medium.ttf) format("truetype");font-weight:500}
+@font-face{font-family:"Inter";src:url(fonts/Inter-Bold.ttf) format("truetype");font-weight:700}
+:root{
+  /* фирменные цвета — сняты с досок меню Ai-Cha & Zhengda */
+  --red:#C80E18; --red-deep:#A80A13; --cream:#FAF6EC; --green:#1F6B3A; --orange:#F08A24; --ink:#2B1A14;
+  /* редкости */
+  --r-common:#9AA7B4; --r-uncommon:#4F94D4; --r-rare:#3B5BEB; --r-epic:#8A3FFC; --r-mythic:#D63ACF; --r-legend:#E8A317;
+  --card:172px; --gap:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+html{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button,.card{-webkit-user-select:none;user-select:none}
+body{background:var(--red);color:var(--cream);font-family:"Inter",system-ui,sans-serif;font-weight:500;overflow:hidden;-webkit-font-smoothing:antialiased}
+/* диагональные плоскости, как на фоне меню */
+body::before{content:"";position:fixed;inset:0;background:
+  linear-gradient(115deg,transparent 0 58%,var(--red-deep) 58% 100%),
+  linear-gradient(115deg,transparent 0 22%,rgba(0,0,0,.06) 22% 36%,transparent 36%);pointer-events:none}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;height:100%;display:grid;grid-template-rows:auto auto auto 1fr;padding:18px 32px 20px;gap:14px}
+
+/* шапка */
+header{display:flex;align-items:center;justify-content:space-between;gap:20px}
+.logos{display:flex;align-items:center;gap:10px}
+.logo{display:flex;align-items:center;gap:10px;background:var(--cream);color:var(--red);font-family:"Gilroy";font-size:19px;padding:5px 16px 5px 5px;border-radius:999px}
+.logo img{width:46px;height:46px;border-radius:50%;object-fit:cover}
+.logos .x{font-family:"Gilroy";font-size:22px;opacity:.8}
+.icon-btn{opacity:.6;font-size:20px;padding:6px 8px;border-radius:8px} .icon-btn:hover{opacity:1}
+
+/* сцена: кейс → лента */
+.stage{position:relative;height:300px;margin:0 -32px}
+.reel-wrap{position:absolute;inset:0;overflow:hidden;background:rgba(0,0,0,.16);border-block:3px solid rgba(250,246,236,.18);opacity:0;transition:opacity .35s}
+.stage.rolling .reel-wrap{opacity:1}
+.reel-wrap::before,.reel-wrap::after{content:"";position:absolute;top:0;bottom:0;width:16%;z-index:2;pointer-events:none}
+.reel-wrap::before{left:0;background:linear-gradient(90deg,var(--red),transparent)}
+.reel-wrap::after{right:0;background:linear-gradient(-90deg,var(--red-deep),transparent)}
+.marker{position:absolute;left:50%;top:0;bottom:0;width:4px;margin-left:-2px;background:var(--orange);z-index:3;box-shadow:0 0 16px var(--orange)}
+.marker::before,.marker::after{content:"";position:absolute;left:50%;margin-left:-13px;border:13px solid transparent}
+.marker::before{top:-2px;border-top-color:var(--orange)} .marker::after{bottom:-2px;border-bottom-color:var(--orange)}
+.reel{position:absolute;top:50%;left:0;display:flex;gap:var(--gap);transform:translate3d(0,-50%,0);will-change:transform}
+
+/* кейс — жёсткий ящик как в CS:GO, в обёртке Ai-Cha × Zhengda */
+.case{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:56px;transition:opacity .35s,transform .35s}
+.stage.rolling .case{opacity:0;transform:scale(.9);pointer-events:none}
+.crate-wrap{position:relative;width:340px;flex:none}
+.rays{position:absolute;left:50%;top:52%;width:620px;height:620px;margin:-310px 0 0 -310px;border-radius:50%;pointer-events:none;
+  background:repeating-conic-gradient(rgba(255,226,140,.34) 0 9deg,transparent 9deg 24deg);
+  -webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:spinr 26s linear infinite}
+@keyframes spinr{to{transform:rotate(360deg)}}
+.crate{position:relative;display:block;width:100%;height:auto;filter:drop-shadow(0 16px 0 rgba(60,0,4,.35));animation:float 3.2s ease-in-out infinite}
+@keyframes float{50%{transform:translateY(-8px) rotate(-1deg)}}
+.case.shake .crate{animation:shake .45s}
+.case.pop .crate{animation:pop2 .35s forwards}
+@keyframes shake{20%{transform:rotate(-6deg) scale(1.02)}40%{transform:rotate(6deg) scale(1.04)}60%{transform:rotate(-4deg) scale(1.06)}80%{transform:rotate(3deg) scale(1.08)}}
+@keyframes pop2{to{transform:scale(1.35);opacity:0;filter:brightness(2.2) drop-shadow(0 0 40px #fff)}}
+.crate text{font-family:"Gilroy";font-weight:800}
+.crate text.plate{font-family:"SFBlack";font-weight:normal}
+.title h1{font-family:"Gilroy";font-weight:800;font-size:clamp(44px,6.4vw,96px);line-height:.92;text-transform:uppercase;color:var(--cream);text-shadow:0 6px 0 #8E0911}
+.title p{font-size:clamp(15px,1.5vw,20px);margin-top:12px;max-width:34ch;opacity:.92}
+.title p b{background:var(--cream);color:var(--red);padding:1px 8px;border-radius:6px;font-weight:700}
+
+/* карточка предмета (лента и содержимое) */
+.card{--rc:var(--r-common);flex:0 0 var(--card);height:var(--card);border-radius:18px;position:relative;overflow:hidden;background:var(--cream);color:var(--ink);
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;text-align:center}
+.card .pic{width:100%;height:58%;display:flex;align-items:center;justify-content:center;font-size:62px;line-height:1;
+  background:linear-gradient(180deg,transparent 40%,color-mix(in srgb,var(--rc) 28%,transparent))}
+.card .pic img{width:100%;height:100%;object-fit:cover}
+.card .nm{font-family:"Gilroy";font-size:14px;line-height:1.08;text-transform:uppercase;padding:8px 10px 0}
+.card .rr{font-size:11px;font-weight:700;color:var(--rc);margin-top:3px}
+.card::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:var(--rc)}
+
+/* панель кассира */
+.cashier{display:flex;justify-content:center;align-items:center;gap:16px;flex-wrap:wrap}
+.open{font-family:"Gilroy";font-size:28px;letter-spacing:.02em;text-transform:uppercase;background:var(--green);color:var(--cream);
+  padding:16px 42px 14px;border-radius:16px;box-shadow:0 6px 0 #0f3d20;transition:transform .08s}
+.open:active{transform:translateY(4px);box-shadow:0 2px 0 #0f3d20}
+.open:disabled{background:rgba(250,246,236,.14);color:rgba(250,246,236,.55);box-shadow:inset 0 0 0 2px rgba(250,246,236,.3);cursor:default;transform:none}
+.open.pulse{animation:pulse 1.8s infinite}
+@keyframes pulse{0%{box-shadow:0 6px 0 #0f3d20,0 0 0 0 rgba(250,246,236,.55)}70%{box-shadow:0 6px 0 #0f3d20,0 0 0 20px rgba(250,246,236,0)}100%{box-shadow:0 6px 0 #0f3d20,0 0 0 0 rgba(250,246,236,0)}}
+.testflag{font-size:13px;background:var(--orange);color:#fff;padding:5px 10px;border-radius:8px;font-weight:700}
+.testflag.demo{font-size:15px;background:var(--cream);color:var(--red);padding:8px 14px;border-radius:12px;font-family:"Inter";max-width:440px;text-align:center;line-height:1.3}
+.testflag.demo b{font-family:"SFBlack";font-weight:normal;text-transform:uppercase;letter-spacing:.02em}
+/* демо-штамп на выигрыше */
+.big.demo::before{content:"ДЕМО";position:absolute;z-index:2;top:22px;right:-38px;transform:rotate(35deg);background:var(--red);color:#fff;
+  font-family:"SFBlack";font-size:18px;letter-spacing:.1em;padding:6px 48px;box-shadow:0 2px 0 rgba(0,0,0,.25)}
+.receipt .demo-note{font-family:"Inter";font-weight:700;font-size:15px;line-height:1.35;text-align:center;margin:6px 0 2px}
+.receipt .demo-note b{color:var(--red)}
+
+/* содержимое кейса */
+.contents{display:flex;gap:14px;min-height:0;align-items:flex-start}
+.tab{flex:none;writing-mode:vertical-rl;transform:rotate(180deg);background:var(--green);color:var(--cream);font-family:"Gilroy";font-size:18px;
+  letter-spacing:.06em;text-transform:uppercase;padding:18px 10px;border-radius:999px}
+.contents{overflow-y:auto;min-height:0;padding-bottom:6px;scrollbar-width:thin}
+.grid{flex:1;display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px;align-content:start}
+.grid .card{--card:auto;height:128px;flex:none;border-radius:14px}
+.grid .card .pic{font-size:40px;height:56%}
+.grid .card .nm{font-size:11.5px;padding:6px 6px 0}
+.grid .card .rr{font-size:10px}
+.grid .card.gone{opacity:.35}
+
+/* выигрыш */
+.reveal{position:fixed;inset:0;z-index:20;display:none;flex-direction:column;align-items:center;justify-content:center;gap:24px;background:rgba(120,6,12,.82);backdrop-filter:blur(6px);padding:24px;overflow:auto}
+.win-row{display:flex;align-items:center;justify-content:center;gap:44px}
+/* условие получения приза — крупно */
+.rules{background:var(--cream);color:var(--ink);border-radius:26px;padding:16px 26px 18px;width:min(900px,94vw);text-align:center;
+  box-shadow:0 0 0 5px var(--orange),0 14px 0 rgba(60,0,4,.35);animation:rulesIn .6s 1.3s both cubic-bezier(.2,1.5,.4,1)}
+@keyframes rulesIn{0%{transform:translateY(40px) scale(.9);opacity:0}100%{transform:none;opacity:1}}
+.rules h3{margin:0 0 12px;font-family:"SFBlack";font-weight:normal;font-size:30px;line-height:1;color:var(--red);text-transform:uppercase;letter-spacing:.01em}
+.rules .ways{display:flex;align-items:stretch;justify-content:center;gap:14px}
+.rules .way{flex:1;display:flex;align-items:center;gap:14px;text-align:left;background:#fff;border-radius:18px;padding:12px 16px}
+.rules .ic{flex:none;width:58px;height:58px;border-radius:16px;display:flex;align-items:center;justify-content:center;font-size:32px}
+.rules .ig{background:linear-gradient(45deg,#F9A825,#E1306C 55%,#833AB4)}
+.rules .wa{background:#25D366}
+.rules .tt{font-family:"SFBlack";font-size:22px;line-height:1.05;text-transform:uppercase}
+.rules .sm{font-family:"Inter";font-weight:700;font-size:15px;line-height:1.3;margin-top:4px;opacity:.85}
+.rules .sm b{color:var(--red)}
+.rules .q{font-family:"Inter";font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--green)}
+.rules .or{align-self:center;font-family:"SFBlack";font-size:18px;color:var(--red)}
+.reveal.on{display:flex}
+.big{--rc:var(--r-common);width:min(380px,80vw);border-radius:26px;position:relative;overflow:hidden;background:var(--cream);color:var(--ink);text-align:center;
+  box-shadow:0 0 0 5px var(--rc),0 0 100px color-mix(in srgb,var(--rc) 80%,transparent);animation:pop .55s cubic-bezier(.2,1.6,.4,1)}
+.big .pic{height:230px;display:flex;align-items:center;justify-content:center;font-size:120px;background:linear-gradient(180deg,transparent 30%,color-mix(in srgb,var(--rc) 35%,transparent))}
+.big .pic img{width:100%;height:100%;object-fit:cover}
+.big .rr{display:inline-block;margin-top:16px;background:var(--rc);color:#fff;font-family:"Gilroy";font-size:15px;text-transform:uppercase;letter-spacing:.05em;padding:5px 14px;border-radius:999px}
+.big .nm{font-family:"Gilroy";font-size:34px;line-height:1;text-transform:uppercase;margin:12px 20px 0}
+.big .ds{font-size:15px;opacity:.8;margin:10px 24px 26px}
+.big::after{content:"";position:absolute;left:0;right:0;bottom:0;height:10px;background:var(--rc)}
+@keyframes pop{0%{transform:scale(.3) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}
+
+/* чек победителя */
+.receipt{width:300px;background:#fff;color:var(--ink);font-family:Consolas,"Courier New",monospace;font-size:14px;line-height:1.45;
+  padding:20px 20px 26px;position:relative;animation:print 1.1s .35s both steps(18);clip-path:inset(0 0 100% 0)}
+.receipt::after{content:"";position:absolute;left:0;right:0;bottom:-10px;height:10px;
+  background:linear-gradient(-45deg,transparent 7px,#fff 0) 0 0/14px 10px,linear-gradient(45deg,transparent 7px,#fff 0) 0 0/14px 10px}
+@keyframes print{to{clip-path:inset(0 0 -20px 0)}}
+.receipt .c{text-align:center} .receipt hr{border:0;border-top:1px dashed #b9a98f;margin:8px 0}
+.receipt .row{display:flex;justify-content:space-between;gap:10px}
+.receipt .act{margin-top:14px;display:flex;flex-direction:column;gap:8px;font-family:"Inter"}
+.receipt input{font:inherit;padding:8px;border:1px solid #d9cdb6;border-radius:6px}
+.receipt .btn{font-family:"Inter";font-weight:700;padding:11px;border-radius:9px;background:var(--green);color:#fff;text-align:center}
+.receipt .btn.alt{background:var(--ink)}
+
+/* крупный выигрыш */
+.flash{position:fixed;inset:0;z-index:30;pointer-events:none;background:var(--r-legend);opacity:0}
+.flash.go{animation:flash 1.2s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+.shout{position:fixed;left:0;right:0;top:50%;z-index:31;pointer-events:none;text-align:center;font-family:"Gilroy";
+  font-size:clamp(64px,12vw,200px);line-height:.85;text-transform:uppercase;color:var(--rc,#E8A317);-webkit-text-stroke:14px var(--ink);paint-order:stroke fill;text-shadow:0 12px 0 var(--ink);
+  transform:translateY(-50%) scale(0);opacity:0}
+.shout.go{animation:shout 2.2s cubic-bezier(.2,1.4,.4,1) forwards}
+@keyframes shout{0%{transform:translateY(-50%) scale(.2) rotate(-8deg);opacity:0}25%{transform:translateY(-50%) scale(1.05) rotate(-3deg);opacity:1}
+  75%{transform:translateY(-50%) scale(1) rotate(-3deg);opacity:1}100%{transform:translateY(-50%) scale(1.4) rotate(-3deg);opacity:0}}
+#confetti{position:fixed;inset:0;z-index:25;pointer-events:none}
+
+/* админка */
+.admin{position:fixed;inset:0;z-index:40;background:var(--cream);color:var(--ink);display:none;overflow:auto;padding:28px 36px}
+.admin.on{display:block}
+.admin h2{font-family:"Gilroy";font-size:38px;text-transform:uppercase;color:var(--red);margin-bottom:16px}
+.admin h3{font-family:"Gilroy";font-size:18px;text-transform:uppercase;margin:26px 0 10px;color:var(--green)}
+.admin table{border-collapse:collapse;width:100%;font-size:14px}
+.admin td,.admin th{padding:7px 10px;border-bottom:1px solid #e6dcc8;text-align:left;vertical-align:top}
+.admin th{color:var(--red);font-weight:700}
+.admin .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}
+.admin .stat{background:#fff;border-radius:14px;padding:14px 16px;border:1px solid #eadfca}
+.admin .stat b{display:block;font-family:"Gilroy";font-size:32px;color:var(--red)}
+.admin .set{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.admin label{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:700}
+.admin input{background:#fff;border:1px solid #d9cdb6;color:var(--ink);padding:9px 10px;border-radius:8px;font:inherit}
+.admin .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.admin .b{padding:10px 16px;border-radius:10px;background:#fff;border:1px solid #d9cdb6;font-weight:700}
+.admin .b.main{background:var(--green);color:#fff;border-color:var(--green)} .admin .b.warn{background:var(--orange);color:#fff;border-color:var(--orange)}
+.admin .close{position:absolute;top:22px;right:30px;font-size:30px;color:var(--red)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--rc);margin-right:6px}
+.pin{position:fixed;inset:0;z-index:45;display:none;align-items:center;justify-content:center;background:rgba(120,6,12,.85)}
+.pin.on{display:flex}
+.pin form{background:var(--cream);color:var(--ink);padding:26px;border-radius:18px;display:flex;flex-direction:column;gap:12px;width:280px;font-weight:700}
+.pin input{font-family:"Gilroy";font-size:38px;text-align:center;letter-spacing:.3em;background:#fff;border:1px solid #d9cdb6;color:var(--ink);padding:8px;border-radius:10px}
+.pin .err{color:var(--red);font-size:13px;min-height:16px}
+.pin .open{font-size:20px;padding:12px}
+
+@media (max-width:760px){
+  :root{--card:130px}
+  .app{padding:14px;overflow:auto}
+  body{overflow:auto}
+  .stage{margin:0 -14px}
+  .case{gap:18px;flex-direction:column}
+  .crate-wrap{width:230px} .rays{width:420px;height:420px;margin:-210px 0 0 -210px}
+  .stage{height:330px}
+  .title{text-align:center;padding:0 16px}
+  .title p{max-width:none}
+  .logo{white-space:nowrap}
+  .reveal{gap:18px;justify-content:flex-start}
+  .win-row{flex-direction:column;gap:20px}
+  .rules{padding:14px}
+  .rules h3{font-size:24px}
+  .rules .ways{flex-direction:column;gap:8px}
+  .logo{font-size:15px;padding:6px 10px}
+}
+/* планшет в альбомной ориентации: всё помещается на один экран */
+@media (min-width:761px) and (max-height:860px){
+  .stage{height:250px} .crate-wrap{width:290px} .title h1{font-size:clamp(44px,6.2vw,80px)}
+  .app{gap:10px;padding-top:12px}
+}
+@media (prefers-reduced-motion:reduce){.open.pulse,.big{animation:none}.shout.go{animation-duration:1.2s}}
+</style>
+</head>
+<body>
+<canvas id="snow"></canvas>
+<div class="app">
+  <header>
+    <div class="logos"><div class="logo"><img src="img/logo-aicha.jpg" alt="">AI-CHA</div><span class="x">×</span><div class="logo"><img src="img/logo-zhengda.jpg" alt="">ZHENGDA</div></div>
+    <div><button class="icon-btn" id="muteBtn" title="Звук">🔊</button><button class="icon-btn" id="adminBtn" title="Админка">⚙</button></div>
+  </header>
+
+  <section class="stage" id="stage">
+    <div class="reel-wrap"><div class="marker"></div><div class="reel" id="reel"></div></div>
+    <div class="case" id="case">
+      <div class="crate-wrap"><div class="rays"></div>
+      <svg class="crate" viewBox="0 0 360 300" aria-label="Новогодний кейс Ai-Cha и Zhengda">
+        <defs>
+          <linearGradient id="gBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EE2330"/><stop offset=".55" stop-color="#C80E18"/><stop offset="1" stop-color="#8E0911"/></linearGradient>
+          <linearGradient id="gLid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4404B"/><stop offset="1" stop-color="#C80E18"/></linearGradient>
+          <linearGradient id="gGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFC56B"/><stop offset="1" stop-color="#E07A12"/></linearGradient>
+        </defs>
+        <!-- ручка -->
+        <rect x="128" y="14" width="104" height="44" rx="20" fill="none" stroke="#6E050B" stroke-width="16"/>
+        <rect x="128" y="10" width="104" height="44" rx="20" fill="none" stroke="#2B1A14" stroke-width="12"/>
+        <!-- корпус -->
+        <rect x="8" y="52" width="344" height="236" rx="34" fill="#6E050B"/>
+        <rect x="8" y="46" width="344" height="236" rx="34" fill="url(#gBody)"/>
+        <!-- крышка -->
+        <rect x="8" y="46" width="344" height="86" rx="34" fill="url(#gLid)"/>
+        <rect x="8" y="118" width="344" height="14" fill="#8E0911"/>
+        <!-- зелёная полоса, как вкладки меню -->
+        <rect x="160" y="46" width="40" height="236" fill="#1F6B3A"/><rect x="160" y="118" width="40" height="14" fill="#14512A"/>
+        <!-- рёбра жёсткости -->
+        <rect x="24" y="150" width="312" height="8" rx="4" fill="rgba(0,0,0,.14)"/>
+        <rect x="24" y="262" width="312" height="8" rx="4" fill="rgba(0,0,0,.14)"/>
+        <!-- защёлки -->
+        <rect x="70" y="104" width="44" height="42" rx="9" fill="url(#gGold)" stroke="#9A4F06" stroke-width="3"/><rect x="82" y="118" width="20" height="8" rx="4" fill="#9A4F06"/>
+        <rect x="246" y="104" width="44" height="42" rx="9" fill="url(#gGold)" stroke="#9A4F06" stroke-width="3"/><rect x="258" y="118" width="20" height="8" rx="4" fill="#9A4F06"/>
+        <!-- табличка -->
+        <rect x="40" y="164" width="280" height="100" rx="22" fill="#FAF6EC"/>
+        <text class="plate" x="180" y="207" text-anchor="middle" font-size="30" fill="#C80E18">НОВОГОДНИЙ</text>
+        <text class="plate" x="180" y="250" text-anchor="middle" font-size="42" fill="#C80E18" letter-spacing="3">КЕЙС</text>
+        <!-- снег на крышке -->
+        <path d="M14 70 C14 52 30 40 50 40 L310 40 C330 40 346 52 346 70 C338 78 326 66 318 74 C306 86 296 68 284 76 C270 86 262 70 248 78 C236 85 226 70 212 76 C198 84 188 68 174 76 C160 84 150 70 136 77 C122 85 112 69 98 76 C84 84 74 68 60 76 C46 84 36 68 26 76 C20 79 14 76 14 70Z" fill="#FFFFFF"/>
+        <path d="M40 46 L320 46" stroke="#E8F1F8" stroke-width="4" stroke-linecap="round"/>
+        <!-- блик -->
+        <rect x="26" y="86" width="90" height="10" rx="5" fill="rgba(255,255,255,.28)"/>
+      </svg></div>
+      <div class="title"><h1>Новогодний<br>кейс</h1><p id="subline"></p></div>
+    </div>
+  </section>
+
+  <div class="cashier">
+    <button class="open pulse" id="openBtn">Открыть кейс</button>
+    <span class="testflag" id="testFlag" hidden>Тест: кейсы не считаются</span>
+  </div>
+
+  <section class="contents"><div class="tab">В кейсе</div><div class="grid" id="pool"></div></section>
+</div>
+
+<div class="reveal" id="reveal"><div class="win-row"><div class="big" id="big"></div><div class="receipt" id="receipt"></div></div>
+  <div class="rules" id="rules"><h3>Чтобы забрать приз</h3><div class="ways">
+    <div class="way"><div class="ic ig">📸</div><div><div class="tt">Выложите сторис</div><div class="sm">с отметкой <b>@aicha_semey</b> и <b>@zhengda_semey</b></div></div></div>
+    <div class="or">или</div>
+    <div class="way"><div class="ic wa">💬</div><div><div class="q">Нет инстаграма?</div><div class="tt">Статус в WhatsApp</div><div class="sm">сфотографируйте свой приз из новогоднего кейса и выложите в статус</div></div></div>
+  </div></div></div>
+<canvas id="confetti"></canvas>
+<div class="flash" id="flash"></div>
+<div class="shout" id="shout"></div>
+
+<div class="pin" id="pin"><form id="pinForm">
+  <div id="pinTitle">PIN админки</div><input id="pinIn" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+  <div class="err" id="pinErr"></div>
+  <button class="open">Войти</button>
+  <button type="button" id="pinCancel" style="opacity:.6">Отмена</button>
+</form></div>
+<div class="admin" id="admin"></div>
+
+<script>
+/* =====================================================================
+   ПРИЗЫ — ЧЕРНОВИК, финальный список выбираем с Едилем.
+   Менять только здесь. Поля:
+     r      — редкость: common, uncommon, rare, epic, mythic, legend
+     e      — эмодзи, пока нет фото;  img — фото из папки img (необязательно)
+     price  — цена по меню, ₸ (себестоимость считается как 50 %)
+     chance — шанс в % (у обычных–эпических сумма = 100)
+     stock  — штук на всю акцию (мифические и легендарные; выпадают по номеру кейса)
+   ===================================================================== */
+const PRIZES=[
+ {id:"cone",   r:"common",  e:"🍦",name:"Мороженое в рожке",d:"Любой вкус, можно с морской солью. Подойдите к кассе — вам выдадут.",price:300,chance:27},
+ {id:"lemon",  r:"common",  e:"🍹",name:"Лимонад Ai-Cha",d:"Любой лимонад за 300 ₸. Подойдите к кассе — вам выдадут.",price:300,chance:25},
+ {id:"dance",  r:"common",  e:"💃",name:"Кассир танцует для вас",d:"10 секунд. Доставайте телефон и снимайте",price:0,chance:12},
+ {id:"mom",    r:"common",  e:"👩",name:"Рожок для мамы",d:"Ещё один рожок — для мамы. Подойдите к кассе — вам выдадут.",price:300,chance:8},
+ {id:"slice",  r:"uncommon",e:"🍕",img:"pizza.jpg",name:"Кусочек пиццы",d:"Любой вкус Zhengda. Подойдите к кассе — вам выдадут.",price:590,chance:7},
+ {id:"sundae", r:"uncommon",e:"🍨",name:"Sund-Ai",d:"Сандэ: виноград, манго, клубника или черника. Подойдите к кассе — вам выдадут.",price:650,chance:6},
+ {id:"aiscream",r:"uncommon",e:"🍵",name:"Ai-Scream чай",d:"Чай или улун с мороженым сверху. Подойдите к кассе — вам выдадут.",price:500,chance:7},
+ {id:"heart",  r:"rare",    e:"🍗",img:"chicken.jpg",name:"Курица XXL",d:"Хрустящая, в форме сердца. Подойдите к кассе — вам выдадут.",price:1650,chance:2.5},
+ {id:"twister",r:"rare",    e:"🌯",img:"twister.jpg",name:"Twister + лимонад",d:"Комбо: Zhengda Twister и лимонад Ai-Cha. Подойдите к кассе — вам выдадут.",price:1990,chance:1.5},
+ {id:"club",   r:"rare",    e:"🎮",name:"2 часа в My Skill Room 12",d:"2 часа игры в компьютерном клубе, действует 7 дней. Ваш пропуск — сторис с этим призом или селфи с экраном выигрыша: покажите его администратору клуба",price:0,chance:2.5},
+ {id:"pizza",  r:"epic",    e:"🍕",img:"pizza.jpg",name:"Пицца Zhengda",d:"Целая пицца любого вкуса: Zhengda, пепперони, маргарита, сырная, грибная или микс. Подойдите к кассе — вам приготовят",price:3690,chance:0.5},
+ {id:"family", r:"epic",    e:"👨‍👩‍👧‍👦",name:"Мороженое на всю семью",d:"4 рожка мороженого и 4 лимонада Ai-Cha. Подойдите к кассе — вам выдадут.",price:2400,chance:0.5},
+ {id:"prank",  r:"epic",    e:"❓",name:"Сюрприз",d:"Внутри что-то вкусное. Что именно — узнаете, только когда выпадет",price:3690,chance:0.5,prank:"pizza"},
+ {id:"bday",   r:"mythic",  e:"🎂",name:"День рождения за наш счёт",d:"Отметьте день рождения у нас: заказ на 15 000 ₸ — пиццы, курица, мороженое, напитки, что захотите. Один визит в любой день 2027 года",price:15000,stock:2},
+ {id:"drinks", r:"mythic",  e:"🥤",name:"Месячный запас напитков",d:"30 дней — каждый день лимонад или чай Ai-Cha бесплатно, по одному в день. Покажите на кассе сторис или фото с призом",price:9000,stock:2},
+ {id:"party",  r:"mythic",  e:"🎉",name:"Пицца-вечеринка",d:"3 целые пиццы любых вкусов на всю компанию — можно все разные. Заберите сразу или приходите с друзьями в другой день",price:11070,stock:2},
+ {id:"year",   r:"legend",  e:"👑",name:"Годовой запас мороженого",d:"365 рожков: каждый день 2027 года — рожок бесплатно. На кассе назовите имя и покажите сторис или фото с этим призом",price:109500,stock:1},
+ {id:"tall",   r:"legend",  e:"📏",name:"Пиццы ростом с вас",d:"Ложитесь — выкладываем пиццы от пяток до макушки. Сколько пицц по росту, столько ваших, вкусы любые и можно все разные",price:22140,stock:1},
+];
+const RARITY={
+  common:{name:"Обычный",c:"var(--r-common)",hex:"#9AA7B4"}, uncommon:{name:"Необычный",c:"var(--r-uncommon)",hex:"#4F94D4"},
+  rare:{name:"Редкий",c:"var(--r-rare)",hex:"#3B5BEB"}, epic:{name:"Эпический",c:"var(--r-epic)",hex:"#8A3FFC"},
+  mythic:{name:"Мифический",c:"var(--r-mythic)",hex:"#D63ACF"}, legend:{name:"Легендарный",c:"var(--r-legend)",hex:"#E8A317"}
+};
+const ORDER=["legend","mythic","epic","rare","uncommon","common"];
+const P=Object.fromEntries(PRIZES.map(p=>[p.id,p]));
+const DEFAULTS={threshold:4000,expected:600,start:"2026-12-20",end:"2027-01-19",dayFrom:12,dayTo:21,pin:"2027"};
+
+/* ================= ХРАНИЛИЩЕ (на этом устройстве) ================= */
+const KEY="aicha-newyear-case-v3";
+let S=load();
+function load(){
+  try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.slots)return s}catch(e){}
+  const s={cfg:{...DEFAULTS},count:0,history:[],slots:[],test:false,muted:false};
+  s.slots=makeSlots(s.cfg.expected,0);return s;
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function makeSlots(N,from){
+  // каждому штучному призу — тайный номер кейса между 8 % и 85 % ожидаемого числа кейсов
+  const lo=Math.max(from+3,Math.round(N*.08)),hi=Math.max(lo+10,Math.round(N*.85)),used=new Set(),slots=[];
+  PRIZES.filter(p=>p.stock).forEach(p=>{for(let i=0;i<p.stock;i++){let n;do{n=lo+Math.floor(Math.random()*(hi-lo))}while(used.has(n));used.add(n);slots.push({id:p.id,at:n,done:false})}});
+  return slots.sort((a,b)=>a.at-b.at);
+}
+/* Режимы: касса (планшет у кассы, считает настоящие кейсы) и демо (все остальные — крутят для интереса) */
+const KASSA_HASH="00a1a5a72278e36ec1e4e04fc75b189b5cf7a4c57adb97dd23667df5945d1f95";
+const demo=()=>!S.kassa;
+const T=()=>S.test||demo();   // кейс не считается
+async function sha(t){const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}
+const given=id=>S.history.filter(h=>!h.test&&h.prize===id).length;
+const left=id=>(P[id].stock||0)-given(id);
+
+/* ================= РОЗЫГРЫШ ================= */
+function isDaytime(d=new Date()){const h=d.getHours();return h>=S.cfg.dayFrom&&h<S.cfg.dayTo}
+function nearEnd(d=new Date()){return (new Date(S.cfg.end+"T23:59:59")-d)/864e5<=3}
+function rollChance(exclude){
+  const pool=PRIZES.filter(p=>p.chance&&p.id!==exclude);
+  let x=Math.random()*pool.reduce((a,p)=>a+p.chance,0);
+  for(const p of pool){x-=p.chance;if(x<=0)return p}return pool[pool.length-1];
+}
+function draw(caseNo,bonus){
+  if(!T()){
+    // крупный приз: подошёл тайный номер (или акция на исходе) и сейчас день — чтобы момент успели снять
+    const due=S.slots.find(s=>!s.done&&(s.at<=caseNo||nearEnd())&&left(s.id)>0);
+    if(due&&isDaytime()){due.done=true;return P[due.id]}
+  }
+  return rollChance(bonus?"again":null);
+}
+
+/* ================= КАРТОЧКИ ================= */
+const pic=p=>p.img?`<img src="img/${p.img}" alt="">`:p.e;
+function cardHTML(p,extra=""){
+  return `<div class="card" style="--rc:${RARITY[p.r].c}">${extra}<div class="pic">${pic(p)}</div><div class="nm">${p.name}</div><div class="rr">${RARITY[p.r].name}</div></div>`;
+}
+
+/* ================= ЛЕНТА ================= */
+const reel=document.getElementById("reel");
+const cardW=()=>parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--card"))+10;
+function filler(){
+  // в ленте редкие мелькают чаще, чем выпадают на самом деле — так интереснее смотреть
+  const w={common:30,uncommon:24,rare:18,epic:12,mythic:8,legend:6};
+  const pool=PRIZES.filter(p=>(!p.stock||left(p.id)>0)&&!p.prank);
+  let x=Math.random()*pool.reduce((a,p)=>a+w[p.r],0);
+  for(const p of pool){x-=w[p.r];if(x<=0)return p}return pool[0];
+}
+const WIN_AT=56,TOTAL=64;
+const EMPTY={id:"empty",r:"common",e:"📭",name:"Пусто",d:"В этот раз ничего… совсем ничего",price:0};
+function buildReel(win){
+  const items=[];for(let i=0;i<TOTAL;i++)items.push(i===WIN_AT?(win.prank?EMPTY:win):filler());
+  // по соседству с призом ставим крупный — «чуть-чуть не хватило»
+  if(win.r!=="legend"){const near=PRIZES.filter(p=>p.stock&&left(p.id)>0);if(near.length)items[WIN_AT+(Math.random()<.5?1:-1)]=near[Math.floor(Math.random()*near.length)]}
+  reel.innerHTML=items.map(p=>cardHTML(p)).join("");
+}
+let curX=0;function setX(x){curX=x;reel.style.transform=`translate3d(${x}px,-50%,0)`}
+function spin(win){
+  return new Promise(res=>{
+    buildReel(win);
+    const w=cardW(),vw=document.getElementById("stage").clientWidth,startX=vw/2-w*3.5;
+    const jitter=(Math.random()-.5)*(w-10)*.75;
+    const endX=vw/2-(WIN_AT*w+(w-10)/2)-jitter;
+    const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const dur=reduce?1800:(win.r==="legend"?8200:win.r==="mythic"?7400:6600);
+    setX(startX);let t0=null,lastIdx=null;
+    const ease=t=>1-Math.pow(1-t,4.4);
+    function frame(ts){
+      if(t0===null)t0=ts;const t=Math.min(1,(ts-t0)/dur),x=startX+(endX-startX)*ease(t);setX(x);
+      const idx=Math.floor((vw/2-x)/w);if(idx!==lastIdx){lastIdx=idx;tick(t)}
+      if(t<1)requestAnimationFrame(frame);else setTimeout(res,450);
+    }
+    requestAnimationFrame(frame);
+  });
+}
+
+/* ================= ЗВУК (синтез, без чужих звуков) ================= */
+let AC=null;
+function ac(){if(!AC)AC=new (window.AudioContext||window.webkitAudioContext)();return AC}
+function tone(f,t0,d,type="square",v=.08){
+  if(S.muted)return;const a=ac(),o=a.createOscillator(),g=a.createGain();
+  o.type=type;o.frequency.value=f;g.gain.setValueAtTime(v,a.currentTime+t0);g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+t0+d);
+  o.connect(g).connect(a.destination);o.start(a.currentTime+t0);o.stop(a.currentTime+t0+d+.02);
+}
+function tick(t){tone(1300-t*450,0,.03,"square",.05)}
+function fanfare(r){
+  const seq={common:[523,659],uncommon:[523,659,784],rare:[523,659,784,1047],epic:[392,523,659,784,1047],
+    mythic:[392,523,659,784,1047,1319],legend:[392,523,659,784,1047,784,1047,1319,1568]}[r];
+  seq.forEach((f,i)=>{tone(f,i*.11,.32,"triangle",.14);if(r==="legend"||r==="mythic")tone(f/2,i*.11,.32,"sawtooth",.04)});
+  if(r==="legend")[1047,1319,1568,2093].forEach((f,i)=>tone(f,1.1+i*.05,1.4,"triangle",.09));
+}
+
+/* ================= КОНФЕТТИ И СНЕГ ================= */
+const cf=document.getElementById("confetti"),cx=cf.getContext("2d");let parts=[],cfRun=false;
+function confetti(colors,n){
+  cf.width=innerWidth;cf.height=innerHeight;
+  for(let i=0;i<n;i++)parts.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.45,vx:(Math.random()-.5)*22,vy:-Math.random()*22-6,
+    s:6+Math.random()*8,r:Math.random()*6,vr:(Math.random()-.5)*.4,c:colors[i%colors.length],life:0});
+  if(!cfRun){cfRun=true;requestAnimationFrame(cfFrame)}
+}
+function cfFrame(){
+  cx.clearRect(0,0,cf.width,cf.height);
+  parts.forEach(p=>{p.vy+=.55;p.vx*=.985;p.x+=p.vx;p.y+=p.vy;p.r+=p.vr;p.life++;
+    cx.save();cx.translate(p.x,p.y);cx.rotate(p.r);cx.fillStyle=p.c;cx.fillRect(-p.s/2,-p.s/4,p.s,p.s/2);cx.restore()});
+  parts=parts.filter(p=>p.y<cf.height+40&&p.life<400);
+  if(parts.length)requestAnimationFrame(cfFrame);else{cfRun=false;cx.clearRect(0,0,cf.width,cf.height)}
+}
+(function snow(){
+  const c=document.getElementById("snow"),x=c.getContext("2d");let fl=[];
+  function size(){c.width=innerWidth;c.height=innerHeight;fl=Array.from({length:Math.round(innerWidth/16)},()=>({x:Math.random()*c.width,y:Math.random()*c.height,r:Math.random()*2.2+.6,v:Math.random()*.6+.25,w:Math.random()*7}))}
+  size();addEventListener("resize",size);
+  if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  (function f(){x.clearRect(0,0,c.width,c.height);x.fillStyle="rgba(250,246,236,.6)";
+    fl.forEach(p=>{p.y+=p.v;p.w+=.01;p.x+=Math.sin(p.w)*.3;if(p.y>c.height){p.y=-4;p.x=Math.random()*c.width}x.beginPath();x.arc(p.x,p.y,p.r,0,7);x.fill()});
+    requestAnimationFrame(f)})();
+})();
+
+/* ================= ЭКРАН ================= */
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString("ru-RU").replace(/[\s,]/g,"\u00a0");
+const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:(n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c);
+let spinning=false;
+function renderTop(){
+  const sorted=PRIZES.slice().sort((a,b)=>ORDER.indexOf(a.r)-ORDER.indexOf(b.r));
+  $("pool").innerHTML=sorted.map(p=>{const out=p.stock&&left(p.id)<=0;
+    return cardHTML(p).replace('class="card"',`class="card${out?" gone":""}"`)}).join("");
+  $("subline").innerHTML=`Чек от <b>${fmt(S.cfg.threshold)} ₸</b> = кейс. Пустых кейсов нет, в каждом приз.`;
+  const tf=$("testFlag");tf.classList.toggle("demo",demo());
+  if(demo()){tf.hidden=false;tf.innerHTML=`<b>Демо — крутите бесплатно</b><br>Настоящий кейс — на кассе Ai-Cha при заказе от&nbsp;${fmt(S.cfg.threshold)}&nbsp;₸`}
+  else{tf.hidden=!S.test;tf.textContent="Тест: кейсы не считаются"}
+  $("muteBtn").textContent=S.muted?"🔇":"🔊";
+}
+function updCount(){$("openBtn").disabled=spinning;$("openBtn").classList.toggle("pulse",!spinning)}
+// пробел или Enter тоже открывают кейс (удобно кассиру)
+addEventListener("keydown",e=>{if((e.key===" "||e.key==="Enter")&&!spinning&&!document.querySelector(".reveal.on,.admin.on,.pin.on")){e.preventDefault();openCase()}});
+$("openBtn").addEventListener("click",()=>openCase());
+
+async function openCase(bonus=false){
+  if(spinning)return;
+  spinning=true;updCount();ac().resume&&ac().resume();
+  const no=T()?Infinity:S.count+1;
+  const win=draw(no,bonus);
+  $("case").classList.add("shake");tone(220,0,.18,"triangle",.12);tone(180,.22,.18,"triangle",.12);
+  await new Promise(r=>setTimeout(r,450));
+  $("case").classList.remove("shake");$("case").classList.add("pop");tone(880,0,.25,"triangle",.1);
+  await new Promise(r=>setTimeout(r,300));
+  $("case").classList.remove("pop");$("stage").classList.add("rolling");
+  await spin(win);
+  if(!T())S.count++;
+  const rec={n:T()?null:S.count,ts:Date.now(),prize:win.id,test:T(),bonus,name:"",given:false};
+  if(!demo()){S.history.push(rec);save()}
+  spinning=false;showWin(win,rec);
+}
+function bigCard(p){
+  const big=$("big");big.style.setProperty("--rc",RARITY[p.r].c);
+  big.innerHTML=`<div class="pic">${pic(p)}</div><span class="rr">${RARITY[p.r].name}</span><div class="nm">${p.name}</div><div class="ds">${p.d}</div>`;
+  big.style.animation="none";big.offsetWidth;big.style.animation="";
+}
+function sad(){[392,370,349,311].forEach((f,i)=>tone(f,i*.32,i===3?.9:.3,"sawtooth",.06))}
+function showWin(p,rec){
+  if(p.prank&&!rec._revealed){
+    // кейс-обманка: «Пусто», 3 секунды тишины, потом «Шутка!» и настоящий приз
+    bigCard(EMPTY);$("big").classList.toggle("demo",demo());$("receipt").style.visibility="hidden";$("rules").style.visibility="hidden";$("reveal").classList.add("on");sad();
+    setTimeout(()=>{rec._revealed=true;const sh=$("shout");sh.textContent="Шутка!";sh.style.setProperty("--rc",RARITY.epic.hex);
+      sh.classList.remove("go");sh.offsetWidth;sh.classList.add("go");$("receipt").style.visibility="";$("rules").style.visibility="";
+      showWin({...P[p.prank],r:p.r,d:"Кейс-обманка! На самом деле тут "+P[p.prank].name},rec)},3400);
+    return;
+  }
+  bigCard(p);$("big").classList.toggle("demo",demo());
+  const d=new Date(rec.ts);
+  const needName=(p.r==="legend"||p.r==="mythic")&&!demo();
+  const rc=$("receipt");rc.style.animation="none";rc.offsetWidth;rc.style.animation="";
+  const ru=$("rules");ru.style.animation="none";ru.offsetWidth;ru.style.animation="";
+  $("rules").hidden=demo();
+  if(demo())rc.innerHTML=`<div class="c"><b>AI-CHA × ZHENGDA</b><br>Демо-кейс</div><hr>
+    <div><b>${p.name}</b></div><hr>
+    <div class="demo-note">Хотите этот приз по-настоящему?<br>Закажите в Ai-Cha или Zhengda <b>от&nbsp;${fmt(S.cfg.threshold)}&nbsp;₸</b> и откройте кейс на кассе</div>
+    <div class="act"><button class="btn" id="laterBtn">Крутить ещё</button></div>`;
+  else rc.innerHTML=`<div class="c"><b>AI-CHA × ZHENGDA</b><br>Чек победителя</div><hr>
+    <div class="row"><span>Кейс №</span><b>${rec.test?"тест":rec.n}</b></div>
+    <div class="row"><span>${d.toLocaleDateString("ru-RU")}</span><span>${d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</span></div>
+<hr>
+    <div><b>${p.name}</b></div><hr>
+    <div class="act">${needName?`<input id="winName" placeholder="Имя победителя">`:""}
+      ${p.id==="again"?`<button class="btn" id="againBtn">Открыть ещё один кейс</button>`:`<button class="btn" id="giveBtn">Приз выдан</button>`}
+      <button class="btn alt" id="laterBtn">Выдать позже</button></div>`;
+  $("reveal").classList.add("on");fanfare(p.r);
+  const h=RARITY[p.r].hex,col=[h,"#FAF6EC","#C80E18","#1F6B3A","#F08A24"];
+  confetti(col,{common:40,uncommon:70,rare:110,epic:170,mythic:260,legend:420}[p.r]);
+  if(needName){
+    const sh=$("shout");sh.textContent=p.r==="legend"?"Легендарка!":"Мифический!";sh.style.setProperty("--rc",h);
+    $("flash").style.background=h;
+    ["flash","shout"].forEach(id=>{const el=$(id);el.classList.remove("go");el.offsetWidth;el.classList.add("go")});
+    if(p.r==="legend")setTimeout(()=>confetti(col,300),900);
+  }
+  const close=g=>{rec.given=g;const n=$("winName");if(n)rec.name=n.value.trim();if(!demo())save();$("reveal").classList.remove("on");
+    $("stage").classList.remove("rolling");renderTop();updCount();$("openBtn").focus()};
+  const gb=$("giveBtn");if(gb)gb.onclick=()=>close(true);
+  $("laterBtn").onclick=()=>close(false);
+  const ab=$("againBtn");if(ab)ab.onclick=()=>{rec.given=true;save();$("reveal").classList.remove("on");openCase(true)};
+}
+
+/* ================= АДМИНКА ================= */
+$("muteBtn").onclick=()=>{S.muted=!S.muted;save();renderTop()};
+$("adminBtn").onclick=()=>{$("pinTitle").textContent=demo()?"Код кассы":"PIN админки";$("pin").classList.add("on");$("pinIn").value="";$("pinErr").textContent="";$("pinIn").focus()};
+$("pinCancel").onclick=()=>$("pin").classList.remove("on");
+$("pinForm").onsubmit=async e=>{e.preventDefault();const v=$("pinIn").value.trim();
+  if(demo()){
+    let ok=false;try{ok=await sha("aicha-kassa-2027:"+v)===KASSA_HASH}catch(_){}
+    if(ok){S.kassa=true;S.test=false;save();$("pin").classList.remove("on");renderTop();updCount()}
+    else $("pinErr").textContent="Код не подошёл.";
+    return}
+  if(v===S.cfg.pin){$("pin").classList.remove("on");renderAdmin()}else $("pinErr").textContent="PIN не подошёл. Попробуйте ещё раз."};
+const costOf=h=>(P[h.prize]?.price||0)*.5;
+function renderAdmin(){
+  const real=S.history.filter(h=>!h.test);
+  const cost=real.reduce((a,h)=>a+costOf(h),0);
+  const today=real.filter(h=>new Date(h.ts).toDateString()===new Date().toDateString()).length;
+  const rows=PRIZES.map(p=>{const g=given(p.id);return `<tr><td><span class="dot" style="--rc:${RARITY[p.r].c}"></span>${RARITY[p.r].name}</td><td>${p.e} ${p.name}</td>
+    <td>${p.stock?`${p.stock} шт на акцию`:p.chance+" %"}</td><td>${g}</td><td>${p.stock?Math.max(0,p.stock-g)+" шт":"—"}</td><td>${fmt(p.price*.5)} ₸</td></tr>`}).join("");
+  const hist=S.history.slice().reverse().slice(0,300).map(h=>{const p=P[h.prize];const d=new Date(h.ts);
+    return `<tr><td>${h.test?"тест":h.n}</td><td>${d.toLocaleDateString("ru-RU")} ${d.toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}</td>
+    <td><span class="dot" style="--rc:${RARITY[p.r].c}"></span>${p.name}${h.bonus?" (бонус)":""}</td><td>${h.name||""}</td><td>${h.given?"выдан":"<b>не выдан</b>"}</td></tr>`}).join("");
+  const c=S.cfg;
+  $("admin").innerHTML=`<button class="close" id="admClose" aria-label="Закрыть">✕</button><h2>Админка кейса</h2>
+  <div class="stats">
+    <div class="stat"><b>${S.count}</b>кейсов открыто</div><div class="stat"><b>${today}</b>сегодня</div>
+    <div class="stat"><b>${fmt(cost)} ₸</b>себестоимость призов</div>
+    <div class="stat"><b>${S.count?fmt(cost/S.count):0} ₸</b>на один кейс</div>
+    <div class="stat"><b>${real.filter(h=>!h.given).length}</b>призов не выдано</div>
+  </div>
+  <h3>Призы</h3><table><tr><th>Редкость</th><th>Приз</th><th>Шанс</th><th>Выпало</th><th>Осталось</th><th>Себестоимость</th></tr>${rows}</table>
+  <h3>Настройки</h3><div class="set">
+    <label>Чек на 1 кейс, ₸<input id="cThr" value="${c.threshold}" inputmode="numeric"></label>
+    <label>Ожидаем кейсов за акцию<input id="cExp" value="${c.expected}" inputmode="numeric"></label>
+    <label>Начало акции<input id="cStart" type="date" value="${c.start}"></label>
+    <label>Конец акции<input id="cEnd" type="date" value="${c.end}"></label>
+    <label>Крупные призы с, часов<input id="cFrom" value="${c.dayFrom}" inputmode="numeric"></label>
+    <label>Крупные призы до, часов<input id="cTo" value="${c.dayTo}" inputmode="numeric"></label>
+    <label>PIN админки<input id="cPin" value="${c.pin}" inputmode="numeric"></label>
+  </div>
+  <p style="font-size:13px;opacity:.75;margin-top:10px;max-width:80ch">Мифические и легендарные призы выпадают на заранее выбранных номерах кейсов, номера скрыты. Если номер выпал на вечер, приз выпадет на первом дневном кейсе после него. За 3 дня до конца акции все оставшиеся крупные призы выпадают на ближайших дневных кейсах.</p>
+  <div class="btns">
+    <button class="b main" id="admSave">Сохранить настройки</button>
+    <button class="b ${S.test?"warn":""}" id="admTest">${S.test?"Выключить тест":"Включить тест (кейсы не считаются)"}</button>
+    <button class="b" id="admCsv">Скачать историю для Excel</button>
+    <button class="b" id="admClearTest">Убрать тестовые записи</button>
+    <button class="b warn" id="admReset">Начать акцию заново</button>
+    <button class="b" id="admKassa">Выключить режим кассы на этом устройстве</button>
+  </div>
+  <h3>История</h3><table><tr><th>№</th><th>Время</th><th>Приз</th><th>Имя</th><th>Статус</th></tr>${hist}</table>`;
+  $("admin").classList.add("on");
+  $("admClose").onclick=()=>{$("admin").classList.remove("on");renderTop();updCount()};
+  $("admSave").onclick=()=>{
+    const num=id=>parseInt($(id).value.replace(/\D/g,""))||0,oldExp=c.expected;
+    Object.assign(c,{threshold:num("cThr")||4000,expected:num("cExp")||600,start:$("cStart").value,end:$("cEnd").value,dayFrom:num("cFrom"),dayTo:num("cTo")||21,pin:$("cPin").value.trim()||"2027"});
+    if(c.expected!==oldExp){
+      // заново раздаём номера только невыпавшим крупным призам
+      const done=S.slots.filter(s=>s.done),fresh=makeSlots(c.expected,S.count),need={};
+      PRIZES.filter(p=>p.stock).forEach(p=>need[p.id]=Math.max(0,left(p.id)));
+      S.slots=done.concat(fresh.filter(s=>need[s.id]-->0)).sort((a,b)=>a.at-b.at);
+    }
+    save();renderAdmin()};
+  $("admTest").onclick=()=>{S.test=!S.test;save();renderAdmin()};
+  $("admKassa").onclick=()=>{if(!confirm("Это устройство станет обычным демо. История и номера кейсов сохранятся. Выключить?"))return;
+    S.kassa=false;save();$("admin").classList.remove("on");renderTop();updCount()};
+  $("admClearTest").onclick=()=>{S.history=S.history.filter(h=>!h.test);save();renderAdmin()};
+  $("admCsv").onclick=()=>{
+    const lines=[["№","Дата","Время","Редкость","Приз","Себестоимость","Имя","Выдан","Тест"].join(";")];
+    S.history.forEach(h=>{const p=P[h.prize],d=new Date(h.ts);lines.push([h.n??"",d.toLocaleDateString("ru-RU"),d.toLocaleTimeString("ru-RU"),RARITY[p.r].name,p.name,costOf(h),h.name,h.given?"да":"нет",h.test?"да":""].join(";"))});
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+lines.join("\n")],{type:"text/csv"}));
+    a.download=`кейс-история-${new Date().toISOString().slice(0,10)}.csv`;a.click()};
+  $("admReset").onclick=()=>{if(!confirm("Стереть всю историю и заново раздать крупные призы по номерам? Сначала скачай историю."))return;
+    const cfg=S.cfg,m=S.muted;S={cfg,count:0,history:[],slots:makeSlots(cfg.expected,0),test:false,muted:m};save();renderAdmin()};
+}
+
+/* ================= СТАРТ ================= */
+// планшет: экран не гаснет, сайт работает и без интернета
+let wl=null;async function keepAwake(){try{if(navigator.wakeLock&&!wl){wl=await navigator.wakeLock.request("screen");wl.addEventListener("release",()=>wl=null)}}catch(e){}}
+addEventListener("pointerdown",keepAwake);document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")keepAwake()});
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+renderTop();updCount();$("openBtn").focus();
+</script>
+</body>
+</html>
